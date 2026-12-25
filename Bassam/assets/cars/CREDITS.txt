@@ -1,0 +1,3 @@
+ferrari.glb: Ferrari 458 Italia by vicent091036, CC-BY 4.0 (via three.js examples)
+CarConcept.glb: Eric Chadwick, Darmstadt Graphics Group GmbH, CC-BY 4.0 (Khronos glTF-Sample-Assets)
+milktruck.glb: Cesium, CC-BY 4.0 (Khronos glTF-Sample-Assets)

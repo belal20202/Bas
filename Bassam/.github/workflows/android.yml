@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Godot
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+          ln -s /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
+          cp /root/.config/godot/editor_settings-4*.tres ~/.config/godot/
+      - name: Create debug keystore
+        run: |
+          keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          godot --headless --import
+          godot --headless --export-debug "Android" build/Bassam.apk
+          test -f build/Bassam.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bassam-apk
+          path: build/Bassam.apk
