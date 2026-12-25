@@ -1,0 +1,53 @@
+name: Extract Bassam project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract both archives into one project folder
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          root = Path.cwd()
+          archives = [root / 'Bassam-part1.zip', root / 'Bassam-part2.zip']
+          for archive in archives:
+              if not archive.is_file():
+                  raise SystemExit(f'Missing archive: {archive.name}')
+              with ZipFile(archive) as zf:
+                  bad = zf.testzip()
+                  if bad:
+                      raise SystemExit(f'Corrupt file in {archive.name}: {bad}')
+                  zf.extractall(root)
+
+          project = root / 'Bassam' / 'project.godot'
+          if not project.is_file():
+              raise SystemExit('Bassam/project.godot was not found after extraction')
+
+          files = [p for p in (root / 'Bassam').rglob('*') if p.is_file()]
+          print(f'Extracted project successfully: {len(files)} files')
+          PY
+
+      - name: Commit extracted project to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Bassam/
+          if git diff --cached --quiet; then
+            echo "No extracted project changes to commit."
+          else
+            git commit -m "Extract Bassam project archives"
+            git push origin HEAD:main
+          fi
