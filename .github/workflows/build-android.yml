@@ -1,0 +1,59 @@
+name: Build Bassam APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Bassam-part1.zip'
+      - 'Bassam-part2.zip'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reassemble Bassam project
+        shell: bash
+        run: | set -euo pipefail test -f Bassam-part1.zip test -f Bassam-part2.zip python3 - <<'PY' from pathlib import Path from zipfile import ZipFile 
+          root = Path.cwd()
+          for archive_name in ('Bassam-part1.zip', 'Bassam-part2.zip'):
+              archive = root / archive_name
+              with ZipFile(archive) as zf:
+                  bad = zf.testzip()
+                  if bad:
+                      raise SystemExit(f'Corrupt member in {archive_name}: {bad}') zf.extractall(root) project = root / 'Bassam' / 'project.godot'
+          if not project.is_file():
+              raise SystemExit('Bassam/project.godot is missing after extraction')
+          print('Project extracted successfully')
+          PY
+
+      - name: Verify Android export tools
+        shell: bash
+        run: | set -euo pipefail godot --version test -d /root/.local/share/godot/export_templates/4.3.stable echo 'Godot 4.3 Android export templates found.' 
+      - name: Create temporary debug signing key
+        shell: bash
+        run: | set -euo pipefail keytool -genkeypair -keystore /tmp/bassam-debug.keystore \ -storepass android -keypass android -alias androiddebugkey \ -keyalg RSA -keysize 2048 -validity 10000 \ -dname 'CN=Android Debug,O=Android,C=US' 
+      - name: Import project and build APK
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/bassam-debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: | set -euo pipefail cd Bassam mkdir -p build godot --headless --editor --path . --import godot --headless --path . --export-debug 'Android' build/Bassam.apk test -s build/Bassam.apk ls -lh build/Bassam.apk 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bassam-APK
+          path: Bassam/build/Bassam.apk
+          if-no-files-found: error
+          retention-days: 14
